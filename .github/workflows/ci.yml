@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+# Une nouvelle exécution sur la même branche ou PR annule la précédente, devenue obsolète.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Lint, build, tests, audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      # Sans --fix : la CI vérifie, elle ne corrige pas.
+      - name: Lint
+        run: npx eslint "{src,test,scripts}/**/*.ts"
+
+      - name: Build
+        run: npm run build
+
+      - name: Tests unitaires
+        run: npm run test:cov
+
+      # Dépendances de production uniquement : ce qui part dans l'image. Échec sur high et critical.
+      - name: Audit des dépendances de production
+        run: npm audit --omit=dev --audit-level=high
+
+  docker:
+    name: Image Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      # Build seul, sans push : vérifie que l'image se construit.
+      - name: Build de l'image
+        run: docker build -f .docker/Dockerfile -t goodfood-livraison:ci .

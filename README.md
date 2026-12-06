@@ -1,5 +1,7 @@
 # GoodFood - Service Livraison
 
+[![CI](https://github.com/GoodFood-G4/goodfood-livraison/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/GoodFood-G4/goodfood-livraison/actions/workflows/ci.yml)
+
 Microservice NestJS gérant le cycle de vie des livraisons (acceptation par un livreur,
 suivi GPS, statuts) pour la plateforme GoodFood.
 

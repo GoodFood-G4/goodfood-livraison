@@ -1,0 +1,9 @@
+# Relecteurs désignés automatiquement sur chaque PR.
+# Tant qu'aucune protection de branche n'exige la revue des propriétaires du code (elle est
+# indisponible sur les repos privés du plan Free), ce fichier désigne les relecteurs mais
+# n'impose pas leur approbation : la fusion reste possible sans elle.
+
+*           @Joosxphh
+
+# CI, Dependabot et modèles : les deux responsables.
+/.github/   @Joosxphh @RBREHAM

@@ -83,6 +83,17 @@ jobs:
       - name: Tests unitaires (couverture)
         run: npm run test:cov
 
+      # Rapport de couverture (HTML, lcov) téléchargeable depuis la page du run, publié même si
+      # un test échoue.
+      - name: Publication de la couverture
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage
+          path: coverage/
+          if-no-files-found: warn
+          retention-days: 14
+
   # ── Audit ───────────────────────────────────────────────────────────────────────────
   audit:
     name: Audit des dépendances

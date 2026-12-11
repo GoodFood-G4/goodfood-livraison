@@ -1,4 +1,4 @@
-# Mises à jour des dépendances : PR hebdomadaires vers develop (flux feature → develop → main).
+# Mises à jour des dépendances : PR mensuelles vers develop (flux feature → develop → main).
 # Les mises à jour mineures et correctives sont regroupées en une PR par écosystème ; les
 # majeures restent séparées, car elles demandent une vérification. Les alertes de sécurité ne
 # dépendent pas de ce fichier.
@@ -8,8 +8,7 @@ updates:
     directory: "/"
     target-branch: develop
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     open-pull-requests-limit: 3
     groups:
       npm-mineures:
@@ -21,8 +20,7 @@ updates:
     directory: "/.docker"
     target-branch: develop
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     open-pull-requests-limit: 3
     groups:
       docker-mineures:
@@ -34,8 +32,7 @@ updates:
     directory: "/"
     target-branch: develop
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     open-pull-requests-limit: 3
     groups:
       github_actions-mineures:

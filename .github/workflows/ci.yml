@@ -1,28 +1,37 @@
 name: CI
 
+# Intégration continue sur les PR vers develop et main, et à la demande (onglet Actions).
+# Le push sur develop et main relance la CI après fusion : c'est ce run qui alimente le badge
+# du README. Pas de doublon : une PR ne déclenche que l'événement pull_request.
 on:
-  push:
-    branches: [develop, main]
   pull_request:
     branches: [develop, main]
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
 
+# Moindre privilège : lecture seule du code pour tous les jobs, aucun job n'en demande plus.
 permissions:
   contents: read
 
-# Une nouvelle exécution sur la même branche ou PR annule la précédente, devenue obsolète.
+# Sur une PR, un nouveau push annule le run devenu obsolète. Sur develop et main, chaque run va
+# au bout.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  test:
-    name: Lint, build, tests, audit
+  # ── Lint ────────────────────────────────────────────────────────────────────────────
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 20
           cache: npm
@@ -33,22 +42,106 @@ jobs:
       - name: Lint
         run: npx eslint "{src,test,scripts}/**/*.ts"
 
+  # ── Build ───────────────────────────────────────────────────────────────────────────
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
       - name: Build
         run: npm run build
 
-      - name: Tests unitaires
+  # ── Tests ───────────────────────────────────────────────────────────────────────────
+  test:
+    name: Tests unitaires
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - name: Tests unitaires (couverture)
         run: npm run test:cov
 
-      # Dépendances de production uniquement : ce qui part dans l'image. Échec sur high et critical.
+  # ── Audit ───────────────────────────────────────────────────────────────────────────
+  audit:
+    name: Audit des dépendances
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+
+      # Lit package-lock.json, sans installation. Dépendances de production uniquement : ce qui
+      # part dans l'image. Échec sur high et critical.
       - name: Audit des dépendances de production
         run: npm audit --omit=dev --audit-level=high
 
+  # ── Secrets ─────────────────────────────────────────────────────────────────────────
+  secrets:
+    name: Analyse de secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      # Empreinte publiée dans gitleaks_8.30.1_checksums.txt (release officielle).
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      # Historique complet, sur ce job seulement : gitleaks analyse chaque commit.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Binaire officiel à version et empreinte fixées (l'action gitleaks exige une licence
+      # payante pour les organisations).
+      - name: Installation de gitleaks
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tar.gz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+
+      # --redact : une fuite éventuelle n'apparaît jamais en clair dans les logs.
+      # .gitleaks.toml, s'il existe, est chargé automatiquement depuis la racine.
+      - name: Analyse de l'historique
+        run: '"$RUNNER_TEMP/gitleaks" git --redact --no-banner --verbose .'
+
+  # ── Docker ──────────────────────────────────────────────────────────────────────────
   docker:
     name: Image Docker
+    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       # Build seul, sans push : vérifie que l'image se construit.
       - name: Build de l'image
